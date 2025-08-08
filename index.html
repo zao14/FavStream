@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Koleksi YouTube & Lagu — Zao</title>
+  <style>
+    :root{
+      --bg:#071023; --card:#0f1720; --muted:#9aa7b2; --accent:#00e6a8; --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#02030a 0%, #071023 100%);color:#e6eef3}
+    .app{max-width:1100px;margin:18px auto;padding:16px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    h1{font-size:20px}
+    .subtitle{color:var(--muted);font-size:13px}
+
+    .controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+    .btn{background:linear-gradient(90deg,var(--accent),#7bdfff);padding:8px 12px;border-radius:10px;color:#04231a;font-weight:700;cursor:pointer;border:0}
+    .ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 10px;border-radius:8px;color:var(--muted);cursor:pointer}
+    input[type=text],select,textarea{background:var(--card);border:1px solid rgba(255,255,255,0.03);padding:8px;border-radius:8px;color:inherit}
+
+    .left{display:flex;gap:8px;align-items:center}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:16px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:8px;border-radius:12px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,0.03)}
+    .thumb{height:120px;background:#071426;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .meta{padding:8px}
+    .title{font-size:14px;font-weight:700}
+    .tags{font-size:12px;color:var(--muted);margin-top:6px}
+    .actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+    .small{padding:6px 8px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.03);cursor:pointer}
+    .muted{color:var(--muted);font-size:12px}
+
+    .controls .search{flex:1;min-width:160px}
+    .empty{padding:24px;border-radius:12px;text-align:center;color:var(--muted);border:1px dashed rgba(255,255,255,0.03);margin-top:18px}
+
+    /* modal */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,12,0.6);z-index:60}
+    .modal.open{display:flex}
+    .panel{width:100%;max-width:780px;background:linear-gradient(180deg,#071025,#081421);padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.04)}
+    label{display:block;font-size:13px;color:var(--muted);margin-top:10px}
+
+    /* player */
+    .player-frame{width:100%;height:420px;border-radius:10px;border:0}
+    .player-audio{width:100%}
+
+    /* rating */
+    .stars{display:inline-flex;gap:4px}
+    .star{cursor:pointer;font-size:16px;color:gold}
+
+    /* small UI */
+    .toolbar{display:flex;gap:6px;align-items:center}
+    .pill{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.02);font-size:13px}
+
+    /* responsive */
+    @media (max-width:640px){.controls{flex-direction:column;align-items:stretch}.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.player-frame{height:260px}}
+
+    /* category colors */
+    .cat-badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;color:#06202a;font-weight:700}
+
+    /* small song result style */
+    .song-result{padding:8px;border-bottom:1px solid rgba(255,255,255,0.03);display:block}
+    .song-result img{width:64px;height:64px;border-radius:6px;float:right;margin-left:8px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Koleksi Video & Lagu — Zao</h1>
+        <div class="subtitle">Simpan, tonton langsung, beri rating, pin, dan cari lagu dari seluruh dunia.</div>
+      </div>
+      <div class="toolbar">
+        <button id="themeBtn" class="ghost">Tema</button>
+        <button id="exportBtn" class="ghost">Export JSON</button>
+        <button id="importOpen" class="ghost">Import</button>
+        <button id="addBtn" class="btn">+ Tambah Video</button>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="search left"><input id="search" type="text" placeholder="Cari judul, tag, kategori... (hasil muncul langsung)" /></div>
+      <select id="filterCategory"><option value="">Semua Kategori</option></select>
+      <select id="sortBy"><option value="new">Urutkan: Terbaru</option><option value="old">Urutkan: Terlama</option><option value="rating">Urutkan: Rating</option></select>
+      <button id="viewToggle" class="ghost">Mode: Tile</button>
+      <button id="favFilter" class="ghost">Tampilkan Semua</button>
+    </div>
+
+    <section style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:260px">
+        <div style="display:flex;gap:8px;align-items:center">
+          <h3 style="margin:0">Koleksiku</h3>
+          <div class="muted" id="countInfo">0 items</div>
+        </div>
+        <div id="grid" class="grid"></div>
+        <div id="empty" class="empty" style="display:none">Belum ada video atau lagu. Klik "Tambah Video" atau gunakan pencarian lagu untuk menambahkan.</div>
+      </div>
+
+      <aside style="width:320px;max-width:100%">
+        <div class="panel" style="padding:12px;margin-bottom:12px">
+          <h4 style="margin:0 0 8px 0">Pencarian Lagu & YouTube</h4>
+          <div class="muted">Cari lagu resmi (iTunes) atau video/OST di YouTube. Hasil YouTube dapat diputar & ditambahkan.</div>
+
+          <label style="margin-top:8px">Cari Lagu / Artis / Album (iTunes)</label>
+          <input id="songQuery" type="text" placeholder="misal: Coldplay, lagu, atau judul" />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="songSearch" class="btn">Cari Lagu</button>
+            <button id="clearSong" class="ghost">Bersihkan</button>
+          </div>
+          <div id="songResults" style="margin-top:10px;max-height:190px;overflow:auto"></div>
+
+          <hr style="border:none;height:8px;"/>
+
+          <label style="margin-top:8px">Cari YouTube (video / OST)</label>
+          <input id="ytQuery" type="text" placeholder="misal: Haggstrom Minecraft" />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="ytSearch" class="btn">Cari YouTube</button>
+            <button id="clearYt" class="ghost">Bersihkan</button>
+          </div>
+          <div id="ytResults" style="margin-top:10px;max-height:160px;overflow:auto"></div>
+        </div>
+
+        <div class="panel" style="padding:12px">
+          <h4 style="margin:0 0 8px 0">Tema Cepat</h4>
+          <div style="display:flex;gap:8px">
+            <button class="ghost" data-theme="dark">Dark</button>
+            <button class="ghost" data-theme="neon">Neon</button>
+            <button class="ghost" data-theme="pastel">Pastel</button>
+            <button class="ghost" data-theme="retro">Retro</button>
+          </div>
+          <div style="margin-top:10px" class="muted">Tip: gunakan Export untuk backup data.</div>
+        </div>
+      </aside>
+    </section>
+
+    <footer style="margin-top:16px;color:var(--muted);font-size:13px;text-align:center">Data disimpan di <code>localStorage</code>. Untuk metadata auto (judul/deskripsi/durasi YouTube) kamu bisa tambahkan API key YouTube di pengaturan (opsional).</footer>
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div id="modal" class="modal"><div class="panel">
+    <h3 id="modalTitle">Tambah Video / Lagu</h3>
+    <label>URL YouTube (atau kosong jika menambahkan dari pencarian lagu)</label>
+    <input id="videoUrl" type="text" placeholder="https://youtube.com/watch?v=... atau youtu.be/..." />
+    <label>Judul</label>
+    <input id="videoTitle" type="text" />
+    <label>Kategori</label>
+    <input id="videoCategory" type="text" placeholder="misal: Minecraft, Musik" />
+    <label>Tag (pisahkan koma)</label>
+    <input id="videoTags" type="text" />
+    <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+      <button id="saveVideo" class="btn">Simpan</button>
+      <button id="cancelVideo" class="ghost">Batal</button>
+      <div style="flex:1"></div>
+      <div class="muted">Thumbnail otomatis dari YouTube atau iTunes.</div>
+    </div>
+  </div></div>
+
+  <!-- Player Modal -->
+  <div id="playerModal" class="modal"><div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="playerTitle">Player</h3>
+      <div><button id="openYT" class="ghost">Buka di YouTube</button> <button id="closePlayer" class="ghost">Tutup</button></div>
+    </div>
+    <div id="playerArea" style="margin-top:8px"></div>
+    <div id="playerMeta" style="margin-top:8px;color:var(--muted)"></div>
+  </div></div>
+
+  <!-- Import Modal -->
+  <div id="importModal" class="modal"><div class="panel">
+    <h3>Import Koleksi (JSON)</h3>
+    <label>Paste JSON</label>
+    <textarea id="importArea" style="width:100%;height:140px"></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px"><button id="doImport" class="btn">Import</button><button id="cancelImport" class="ghost">Batal</button></div>
+  </div></div>
+
+  <script>
+    // --- CONFIG: masukkan API key YouTube kamu di sini ---
+    const YOUTUBE_API_KEY = 'AIzaSyBaPQHV9kT_IfmOBxYfrtNsCh1-pARY2KE'; // <--- GANTI DENGAN KEY-MU (JIKA MAU PENCARIAN YOUTUBE)
+
+    // STORAGE & DATA MODEL
+    const STORAGE_KEY = 'zao_collection_v2';
+    let items = []; // each: {id,url,title,category,tags,addedAt,favorite,rating,pinned,type('youtube'|'song'),artwork,previewUrl}
+
+    function uid(len=9){return Math.random().toString(36).slice(2,2+len)}
+    function nowISO(){return new Date().toISOString()}
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(items)) }
+    function load(){ try{ items = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]') }catch(e){ items=[] } }
+
+    // parse YouTube id (supports watch?v=, youtu.be/, shorts/)
+    function parseYouTubeId(url){
+      if(!url) return null;
+      // try multiple patterns, prefer 11-char ids
+      let m = url.match(/(?:v=|vi=)([0-9A-Za-z_-]{11})/);
+      if(m) return m[1];
+      m = url.match(/youtu\.be\/([0-9A-Za-z_-]{11})/);
+      if(m) return m[1];
+      m = url.match(/\/shorts\/([0-9A-Za-z_-]{11})/);
+      if(m) return m[1];
+      // fallback: find any id-like segment (6+)
+      m = url.match(/([0-9A-Za-z_-]{6,})/);
+      return m ? m[1] : null;
+    }
+    function ytThumb(id){ return id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="100%" height="100%" fill="#0b1220"/><text x="50%" y="50%" fill="#9aa7b2" font-size="18" dominant-baseline="middle" text-anchor="middle">No thumbnail</text></svg>' }
+
+    // UI refs
+    const grid = document.getElementById('grid'); const empty = document.getElementById('empty');
+    const searchInput = document.getElementById('search'); const filterCategory = document.getElementById('filterCategory');
+    const sortBy = document.getElementById('sortBy'); const viewToggle = document.getElementById('viewToggle'); const favFilterBtn = document.getElementById('favFilter');
+    const countInfo = document.getElementById('countInfo');
+
+    // modal refs
+    const modal = document.getElementById('modal'); const playerModal = document.getElementById('playerModal'); const importModal = document.getElementById('importModal');
+
+    // search inputs
+    const songQueryInput = document.getElementById('songQuery'); const songResults = document.getElementById('songResults');
+    const ytQueryInput = document.getElementById('ytQuery'); const ytResults = document.getElementById('ytResults');
+
+    // initial
+    load(); render(); refreshCategories(); updateCount();
+    favFilterBtn.dataset.filter = ''; // initialize
+
+    // RENDER
+    function render(){
+      grid.innerHTML='';
+      const q = (searchInput.value || '').trim().toLowerCase();
+      const cat = filterCategory.value; const favOnly = favFilterBtn.dataset.filter==='fav';
+      let list = items.slice();
+
+      // filter
+      if(cat) list = list.filter(i=>i.category===cat);
+      if(favOnly) list = list.filter(i=>i.favorite);
+      if(q){
+        list = list.filter(i=> {
+          const hay = ((i.title||'') + ' ' + (i.tags||[]).join(' ') + ' ' + (i.category||'') + ' ' + (i.url||'')).toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      // combined sort: pinned first, then chosen sort
+      list.sort((a,b) => {
+        if(!!b.pinned !== !!a.pinned) return (b.pinned?1:0) - (a.pinned?1:0);
+        if(sortBy.value === 'new') return new Date(b.addedAt) - new Date(a.addedAt);
+        if(sortBy.value === 'old') return new Date(a.addedAt) - new Date(b.addedAt);
+        if(sortBy.value === 'rating') return (b.rating||0) - (a.rating||0);
+        return 0;
+      });
+
+      if(list.length===0){ empty.style.display='block' } else { empty.style.display='none' }
+      for(const it of list){
+        const card = document.createElement('div'); card.className='card';
+        const th = document.createElement('div'); th.className='thumb';
+        const img = document.createElement('img');
+        if(it.type==='song' && it.artwork) img.src = it.artwork;
+        else img.src = ytThumb(parseYouTubeId(it.url)||it.id);
+        img.onerror = ()=>{ img.src = ytThumb(null) }
+        th.appendChild(img); card.appendChild(th);
+
+        const meta = document.createElement('div'); meta.className='meta';
+        const title = document.createElement('div'); title.className='title'; title.textContent = it.title || 'Tidak ada judul';
+        meta.appendChild(title);
+
+        const info = document.createElement('div'); info.className='muted'; info.textContent = `ditambahkan: ${new Date(it.addedAt).toLocaleString()}`;
+        meta.appendChild(info);
+
+        const tagRow = document.createElement('div'); tagRow.className='tags';
+        if(it.category){ const span = document.createElement('span'); span.textContent = it.category; span.className='cat-badge'; span.style.background = categoryColor(it.category); tagRow.appendChild(span) }
+        if(it.tags && it.tags.length) tagRow.innerHTML += ' ' + it.tags.map(t=>`<span class="pill" style="margin-left:6px">${escapeHtml(t)}</span>`).join('');
+        meta.appendChild(tagRow);
+
+        // actions
+        const actions = document.createElement('div'); actions.className='actions';
+        const play = document.createElement('button'); play.className='small'; play.textContent='Play'; play.onclick = ()=> openPlayer(it.id);
+        const open = document.createElement('button'); open.className='small'; open.textContent='YouTube'; open.onclick = ()=> it.url ? window.open(it.url,'_blank') : alert('Tidak ada link YouTube untuk item ini');
+        const fav = document.createElement('button'); fav.className='small'; fav.innerHTML = it.favorite? '❤️' : '♡'; fav.onclick = ()=>{ it.favorite=!it.favorite; save(); render(); }
+        const starBtn = document.createElement('button'); starBtn.className='small'; starBtn.textContent = 'Rate'; starBtn.onclick = ()=> { const r = prompt('Rating 1-5', it.rating||''); const n = parseInt(r); if(n>=1 && n<=5){ it.rating=n; save(); render(); } }
+        const pin = document.createElement('button'); pin.className='small'; pin.textContent = it.pinned? '📌' : 'pin'; pin.onclick = ()=>{ it.pinned = !it.pinned; save(); render(); }
+        const edit = document.createElement('button'); edit.className='small'; edit.textContent='Edit'; edit.onclick = ()=> openEditModal(it.id);
+        const del = document.createElement('button'); del.className='small'; del.textContent='Hapus'; del.onclick = ()=>{ if(confirm('Hapus item?')){ items = items.filter(x=>x.id!==it.id); save(); render(); refreshCategories(); updateCount(); } }
+        actions.appendChild(play); actions.appendChild(open); actions.appendChild(fav); actions.appendChild(starBtn); actions.appendChild(pin); actions.appendChild(edit); actions.appendChild(del);
+        meta.appendChild(actions);
+
+        // rating display
+        if(it.rating){ const rdiv = document.createElement('div'); rdiv.className='muted'; rdiv.textContent = 'Rating: ' + '★'.repeat(it.rating) + ' ('+it.rating+')'; meta.appendChild(rdiv) }
+
+        card.appendChild(meta); grid.appendChild(card);
+      }
+      updateCount();
+    }
+
+    function updateCount(){ countInfo.textContent = `${items.length} items` }
+
+    // categories
+    function refreshCategories(){ const cats = Array.from(new Set(items.map(i=>i.category).filter(Boolean))); filterCategory.innerHTML = '<option value="">Semua Kategori</option>'+cats.map(c=>`<option value="${escapeHtmlAttr(c)}">${escapeHtml(c)}</option>`).join('') }
+
+    // helpers
+    function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>\"]/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])) }
+    function escapeHtmlAttr(s){ return escapeHtml(s).replace(/'/g,'&#39;') }
+
+    // open/close modals
+    document.getElementById('addBtn').addEventListener('click', ()=> openAdd());
+    document.getElementById('cancelVideo').addEventListener('click', ()=> modal.classList.remove('open'));
+    document.getElementById('saveVideo').addEventListener('click', ()=> saveFromModal());
+
+    // add/edit
+    let editingId = null;
+    function openAdd(){ editingId = null; document.getElementById('modalTitle').textContent='Tambah Video / Lagu'; document.getElementById('videoUrl').value=''; document.getElementById('videoTitle').value=''; document.getElementById('videoCategory').value=''; document.getElementById('videoTags').value=''; modal.classList.add('open'); }
+    function openEditModal(id){ editingId = id; const it = items.find(x=>x.id===id); if(!it) return; document.getElementById('modalTitle').textContent='Edit Item'; document.getElementById('videoUrl').value = it.url||''; document.getElementById('videoTitle').value = it.title||''; document.getElementById('videoCategory').value = it.category||''; document.getElementById('videoTags').value = (it.tags||[]).join(', '); modal.classList.add('open'); }
+    function saveFromModal(){ const url = document.getElementById('videoUrl').value.trim(); const title = document.getElementById('videoTitle').value.trim(); const category = document.getElementById('videoCategory').value.trim(); const tags = document.getElementById('videoTags').value.split(',').map(s=>s.trim()).filter(Boolean);
+      const id = editingId || uid();
+      const type = url? 'youtube' : 'song';
+      const entry = { id, url: url||null, title: title||null, category: category||null, tags, addedAt: editingId? (items.find(x=>x.id===editingId).addedAt) : nowISO(), favorite:false, rating: null, pinned:false, type };
+      if(editingId) items = items.map(x=> x.id===editingId ? Object.assign({}, x, entry) : x);
+      else items.unshift(entry);
+      save(); render(); refreshCategories(); modal.classList.remove('open'); updateCount();
+    }
+
+    // player
+    function openPlayer(id){ const it = items.find(x=>x.id===id); if(!it) return; document.getElementById('playerTitle').textContent = it.title || 'Player'; const area = document.getElementById('playerArea'); area.innerHTML = '';
+      if(it.type==='youtube' && it.url){ const vid = parseYouTubeId(it.url); const iframe = document.createElement('iframe'); iframe.className='player-frame'; iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0`; iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'; area.appendChild(iframe); document.getElementById('openYT').onclick = ()=> window.open(it.url,'_blank'); }
+      else if(it.type==='song' && it.previewUrl){ const audio = document.createElement('audio'); audio.controls = true; audio.src = it.previewUrl; audio.className='player-audio'; area.appendChild(audio); document.getElementById('openYT').onclick = ()=> alert('Tidak ada link YouTube untuk lagu ini'); }
+      else { area.textContent = 'Tidak ada preview tersedia.' }
+      document.getElementById('playerMeta').textContent = (it.category? ('Kategori: '+it.category+' | '):'') + 'Ditambahkan: '+new Date(it.addedAt).toLocaleString(); playerModal.classList.add('open'); }
+    document.getElementById('closePlayer').addEventListener('click', ()=> playerModal.classList.remove('open'));
+
+    // export/import
+    document.getElementById('exportBtn').addEventListener('click', ()=> { const data = JSON.stringify(items, null, 2); const blob = new Blob([data],{type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='koleksi_zao.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); });
+    document.getElementById('importOpen').addEventListener('click', ()=> importModal.classList.add('open'));
+    document.getElementById('cancelImport').addEventListener('click', ()=> importModal.classList.remove('open'));
+    document.getElementById('doImport').addEventListener('click', ()=>{ const txt = document.getElementById('importArea').value.trim(); if(!txt){ alert('Masukkan JSON'); return } try{ const parsed = JSON.parse(txt); if(!Array.isArray(parsed)) throw new Error('Bukan array'); for(const p of parsed){ if(!p.id) p.id = uid(); if(!p.addedAt) p.addedAt = nowISO(); } items = parsed.concat(items); save(); load(); render(); refreshCategories(); importModal.classList.remove('open'); alert('Import berhasil'); }catch(e){ alert('Import gagal: '+e.message) } });
+
+    // search live
+    searchInput.addEventListener('input', ()=> render()); filterCategory.addEventListener('change', ()=> render()); sortBy.addEventListener('change', ()=> render());
+
+    // view toggle & favorite filter
+    viewToggle.addEventListener('click', ()=>{ if(viewToggle.textContent.includes('Tile')) viewToggle.textContent='Mode: Compact'; else viewToggle.textContent='Mode: Tile'; /* for future CSS switching */ });
+    favFilterBtn.addEventListener('click', ()=>{ if(favFilterBtn.dataset.filter==='fav'){ favFilterBtn.dataset.filter=''; favFilterBtn.textContent='Tampilkan Semua' } else { favFilterBtn.dataset.filter='fav'; favFilterBtn.textContent='Hanya Favorit' } render(); });
+
+    // category color mapping
+    function categoryColor(name){ if(!name) return 'rgba(255,255,255,0.06)'; const m = name.toLowerCase(); if(m.includes('musik')||m.includes('music')) return '#9ad0ff'; if(m.includes('minecraft')||m.includes('game')) return '#b6f2c6'; if(m.includes('tutorial')||m.includes('learn')) return '#ffd6a5'; if(m.includes('film')||m.includes('movie')) return '#ffb3d1'; return '#dfe7ff' }
+
+    // --- iTunes Search ---
+    document.getElementById('songSearch').addEventListener('click', ()=> doSongSearch());
+    document.getElementById('clearSong').addEventListener('click', ()=>{ songQueryInput.value=''; songResults.innerHTML=''; });
+    async function doSongSearch(){
+      const q = songQueryInput.value.trim(); if(!q) return alert('Masukkan query pencarian');
+      const area = songResults; area.innerHTML='Mencari...';
+      try{
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&limit=25&media=music&entity=song`);
+        const data = await res.json();
+        if(!data.results || data.results.length===0){ area.innerHTML='Tidak ditemukan'; return }
+        area.innerHTML = '';
+        for(const r of data.results){
+          const div = document.createElement('div'); div.className='song-result';
+          const title = document.createElement('div'); title.textContent = r.trackName + ' — ' + r.artistName; title.style.fontWeight='700'; div.appendChild(title);
+          const info = document.createElement('div'); info.className='muted'; info.textContent = r.collectionName + ' • '+ Math.round(r.trackTimeMillis/1000)+'s'; div.appendChild(info);
+          const art = document.createElement('img'); art.src = r.artworkUrl100; div.appendChild(art);
+          const btnWrap = document.createElement('div'); btnWrap.style.marginTop='6px';
+          const play = document.createElement('button'); play.className='small'; play.textContent='Preview'; play.onclick = ()=> {
+            const existing = div.querySelector('audio'); if(existing){ existing.remove(); return }
+            const audio = document.createElement('audio'); audio.controls=true; audio.src = r.previewUrl; audio.style.width='100%'; div.appendChild(audio);
+          }
+          const imp = document.createElement('button'); imp.className='small'; imp.textContent='Tambahkan'; imp.onclick = ()=> {
+            const entry = { id: uid(), url:null, title: r.trackName+' — '+r.artistName, category: 'Musik', tags: [r.primaryGenreName], addedAt: nowISO(), favorite:false, rating:null, pinned:false, type:'song', artwork: r.artworkUrl100.replace('100x100','480x480'), previewUrl: r.previewUrl };
+            items.unshift(entry); save(); render(); refreshCategories(); updateCount(); alert('Ditambahkan ke koleksi');
+          }
+          btnWrap.appendChild(play); btnWrap.appendChild(imp); div.appendChild(btnWrap);
+          area.appendChild(div);
+        }
+      }catch(e){ area.innerHTML='Gagal mencari: '+e.message }
+    }
+
+    // --- YouTube Search (requires API key) ---
+    document.getElementById('ytSearch').addEventListener('click', ()=> doYouTubeSearch());
+    document.getElementById('clearYt').addEventListener('click', ()=>{ ytQueryInput.value=''; ytResults.innerHTML=''; });
+    async function doYouTubeSearch(){
+      const q = ytQueryInput.value.trim(); if(!q) return alert('Masukkan query pencarian YouTube');
+      if(!YOUTUBE_API_KEY) return alert('YouTube API key belum diatur. Masukkan key pada variabel YOUTUBE_API_KEY di kode.');
+      const area = ytResults; area.innerHTML='Mencari...';
+      try{
+        // search endpoint
+        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=20&q=${encodeURIComponent(q)}&key=${YOUTUBE_API_KEY}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if(!data.items || data.items.length===0){ area.innerHTML='Tidak ditemukan'; return }
+        area.innerHTML = '';
+        for(const it of data.items){
+          const vid = it.id.videoId;
+          const title = it.snippet.title;
+          const thumb = it.snippet.thumbnails && (it.snippet.thumbnails.default || it.snippet.thumbnails.medium || it.snippet.thumbnails.high) ? (it.snippet.thumbnails.high?it.snippet.thumbnails.high.url:it.snippet.thumbnails.default.url) : ytThumb(vid);
+          const div = document.createElement('div'); div.className='song-result';
+          const titleDiv = document.createElement('div'); titleDiv.textContent = title; titleDiv.style.fontWeight='700'; div.appendChild(titleDiv);
+          const info = document.createElement('div'); info.className='muted'; info.textContent = it.snippet.channelTitle; div.appendChild(info);
+          const art = document.createElement('img'); art.src = thumb; div.appendChild(art);
+          const btnWrap = document.createElement('div'); btnWrap.style.marginTop='6px';
+          const play = document.createElement('button'); play.className='small'; play.textContent='Play'; play.onclick = ()=> {
+            // temporary play via modal (embed)
+            const tmpItem = { id: vid, url: `https://www.youtube.com/watch?v=${vid}`, title, category: 'YouTube Search', tags: [], addedAt: nowISO(), favorite:false, rating:null, pinned:false, type:'youtube' };
+            // show in player without adding
+            openPlayerInline(tmpItem);
+          };
+          const add = document.createElement('button'); add.className='small'; add.textContent='Tambahkan'; add.onclick = ()=> {
+            const entry = { id: uid(), url:`https://www.youtube.com/watch?v=${vid}`, title, category:'YouTube', tags:[], addedAt: nowISO(), favorite:false, rating:null, pinned:false, type:'youtube' };
+            items.unshift(entry); save(); render(); refreshCategories(); updateCount(); alert('Video YouTube ditambahkan ke koleksi');
+          };
+          btnWrap.appendChild(play); btnWrap.appendChild(add); div.appendChild(btnWrap);
+          area.appendChild(div);
+        }
+      }catch(e){ area.innerHTML='Gagal mencari YouTube: '+ (e.message || e.toString()) }
+    }
+
+    // open quick player for search result (not saved)
+    function openPlayerInline(tmpItem){
+      document.getElementById('playerTitle').textContent = tmpItem.title || 'Player';
+      const area = document.getElementById('playerArea'); area.innerHTML='';
+      if(tmpItem.type==='youtube' && tmpItem.url){
+        const vid = parseYouTubeId(tmpItem.url);
+        const iframe = document.createElement('iframe'); iframe.className='player-frame'; iframe.src = `https://www.youtube.com/embed/${vid}?autoplay=1&rel=0`; iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'; area.appendChild(iframe);
+        document.getElementById('openYT').onclick = ()=> window.open(tmpItem.url,'_blank');
+      } else {
+        area.textContent = 'Tidak ada preview.';
+        document.getElementById('openYT').onclick = ()=> {};
+      }
+      document.getElementById('playerMeta').textContent = (tmpItem.category? ('Kategori: '+tmpItem.category+' | '):'') + 'Sumber: Pencarian';
+      playerModal.classList.add('open');
+    }
+
+    // theme quick
+    document.querySelectorAll('[data-theme]').forEach(b=> b.addEventListener('click', ()=> applyTheme(b.dataset.theme)));
+    document.getElementById('themeBtn').addEventListener('click', ()=>{ const t = prompt('Masukkan tema (dark/neon/pastel/retro)','neon'); if(t) applyTheme(t) });
+    function applyTheme(t){ if(t==='neon'){ document.documentElement.style.setProperty('--bg','#04020a'); document.documentElement.style.setProperty('--card','#081025'); document.documentElement.style.setProperty('--accent','#00ffb3'); document.body.style.background='linear-gradient(180deg,#020008,#04122a)'; }
+      else if(t==='pastel'){ document.documentElement.style.setProperty('--bg','#f7f3ff'); document.documentElement.style.setProperty('--card','#fff7ff'); document.documentElement.style.setProperty('--accent','#ff9aa2'); document.body.style.background='linear-gradient(180deg,#fff7fb,#fdf6ff)'; document.body.style.color='#18202a' }
+      else if(t==='retro'){ document.documentElement.style.setProperty('--bg','#0f0b05'); document.documentElement.style.setProperty('--card','#24190f'); document.documentElement.style.setProperty('--accent','#ffb14e'); document.body.style.background='linear-gradient(180deg,#0b0502,#20160b)'; }
+      else { document.documentElement.style.setProperty('--bg','#071023'); document.documentElement.style.setProperty('--card','#0f1720'); document.documentElement.style.setProperty('--accent','#00e6a8'); document.body.style.background='linear-gradient(180deg,#02030a,#071023)'; document.body.style.color=''; }
+    }
+
+    // utilities: close modal on outside click
+    [modal, playerModal, importModal].forEach(m=> m.addEventListener('click', (e)=>{ if(e.target===m) m.classList.remove('open') }));
+
+    // keyboard shortcut add
+    window.addEventListener('keydown',(e)=>{ if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='n'){ e.preventDefault(); openAdd() } });
+
+    // initial theme
+    applyTheme('dark');
+  </script>
+</body>
+</html>
